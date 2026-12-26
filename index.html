@@ -67,6 +67,7 @@
   <section aria-labelledby="detail-title">
     <h2 id="detail-title" aria-live="polite"></h2>
     <p id="detail-score"></p>
+    <p id="detail-coverage"></p>
     <h3>테마 종목</h3>
     <table>
       <thead>
@@ -176,21 +177,88 @@ const sampleDaily = {
 // 공시 확인: { date, code, checked } 목록 (2단계에서 사용)
 const sampleDisclosureChecks = [];
 
-// TODO(2단계): 손으로 적은 결과다. PRD 5.2의 실제 계산으로 바꾼다.
-const fakeResults = [
-  { theme: '반도체', score: 92.5, size: 40, strength: 30, spread: 22.5, status: '쏠림', net: 800, warning: '' },
-  { theme: '2차전지', score: 70, size: 20, strength: 30, spread: 20, status: '쏠림', net: 400, warning: '한 종목에 집중' },
-  { theme: '조선', score: 57.2, size: 8, strength: 19.2, spread: 30, status: '관심', net: 160, warning: '' },
-  { theme: '바이오', score: 0, size: 0, strength: 0, spread: 0, status: '이탈', net: -60, warning: '' },
-  { theme: '로봇', score: null, status: '판단 보류', net: 45, warning: '종목 3개 미만' },
-];
+/* ----- 점수 계산 (PRD 5.2) ----- */
+
+// 검증된 투자 공식이 아니라 시작용 가정이다. 기준을 바꾸려면 여기만 고친다.
+const RULES = {
+  sizePoints: 40,          // 규모 배점
+  strengthPoints: 30,      // 강도 배점
+  spreadPoints: 30,        // 확산 배점
+  fullStrengthRatio: 0.1,  // 순매수가 거래대금의 10% 이상이면 강도 만점
+  crowdedScore: 70,        // 이 점수 이상이면 쏠림
+  watchScore: 40,          // 이 점수 이상이면 관심
+  minStocks: 3,            // 수급 데이터가 이보다 적으면 판단 보류
+  concentrationRatio: 0.7, // 한 종목 비중이 이를 넘으면 집중 경고
+};
+
+const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
+const roundScore = (n) => Math.round(n * 10) / 10;
+
+// 테마 하나의 합계. 수급표에 없는 종목은 계산에서 뺀다.
+function summarizeTheme(theme, codes, stocks) {
+  const found = codes.filter((code) => stocks[code]).map((code) => stocks[code]);
+  const nets = found.map((stock) => stock.foreign + stock.inst);
+  return {
+    theme,
+    totalCount: codes.length,
+    usedCount: found.length,
+    buyCount: nets.filter((net) => net > 0).length,
+    net: sum(nets),
+    value: sum(found.map((stock) => stock.value)),
+    topNet: Math.max(0, ...nets),
+    buyNet: sum(nets.filter((net) => net > 0)),
+  };
+}
+
+// 테마별 점수를 계산해 순위대로 돌려준다. 판단 보류는 점수 없이 맨 뒤에 둔다.
+function calculateResults(themes, daily) {
+  const codesByTheme = new Map();
+  themes.forEach(({ theme, code }) => {
+    if (!codesByTheme.has(theme)) codesByTheme.set(theme, new Set());
+    codesByTheme.get(theme).add(code);
+  });
+
+  const summaries = [...codesByTheme].map(([theme, codes]) =>
+    summarizeTheme(theme, [...codes], daily.stocks));
+  const isHeld = (item) => item.usedCount < RULES.minStocks;
+  const maxNet = Math.max(0, ...summaries.filter((item) => !isHeld(item)).map((item) => item.net));
+
+  const results = summaries.map((item) => {
+    if (isHeld(item)) {
+      return { ...item, score: null, status: '판단 보류', warning: `종목 ${RULES.minStocks}개 미만` };
+    }
+    if (item.net <= 0) {
+      return { ...item, score: 0, size: 0, strength: 0, spread: 0, status: '이탈', warning: '' };
+    }
+    const size = item.net / maxNet * RULES.sizePoints;
+    const strength = item.value > 0
+      ? Math.min(item.net / item.value / RULES.fullStrengthRatio, 1) * RULES.strengthPoints
+      : 0;
+    const spread = item.buyCount / item.usedCount * RULES.spreadPoints;
+    // 화면에 보이는 점수와 상태가 어긋나지 않도록 반올림한 점수로 판정한다.
+    const score = roundScore(size + strength + spread);
+    return {
+      ...item,
+      score,
+      size: roundScore(size),
+      strength: roundScore(strength),
+      spread: roundScore(spread),
+      status: score >= RULES.crowdedScore ? '쏠림' : score >= RULES.watchScore ? '관심' : '약함',
+      warning: item.topNet / item.buyNet > RULES.concentrationRatio ? '한 종목에 집중' : '',
+    };
+  });
+
+  return results.sort((a, b) =>
+    (a.score === null) - (b.score === null) || b.score - a.score || b.net - a.net);
+}
 
 /* ----- 화면 그리기 ----- */
 
 const $ = (id) => document.getElementById(id);
 const formatNumber = (n) => n.toLocaleString('ko-KR');
 const formatSigned = (n) => (n > 0 ? '+' : '') + formatNumber(n);
-let selectedTheme = fakeResults[0].theme;
+const results = calculateResults(sampleThemes, sampleDaily);
+let selectedTheme = results[0].theme;
 
 // 붙여넣은 글자가 코드로 실행되지 않도록 항상 textContent로 넣는다.
 function addCell(row, content, isNumber) {
@@ -207,7 +275,11 @@ function renderHeader() {
 }
 
 function renderSummary() {
-  const top = fakeResults[0];
+  const top = results[0];
+  if (top.status !== '쏠림') {
+    $('summary-text').textContent = '오늘은 뚜렷한 쏠림이 없어요.';
+    return;
+  }
   $('summary-text').textContent =
     `가장 쏠린 테마는 ${top.theme}입니다. 외국인·기관이 ${formatNumber(top.net)}억원 순매수했어요.`;
 }
@@ -215,7 +287,7 @@ function renderSummary() {
 function renderRanking() {
   const body = $('ranking-body');
   body.replaceChildren();
-  fakeResults.forEach((result, index) => {
+  results.forEach((result, index) => {
     const row = body.insertRow();
     const isSelected = result.theme === selectedTheme;
     row.classList.toggle('selected', isSelected);
@@ -236,11 +308,12 @@ function renderRanking() {
 }
 
 function renderDetail() {
-  const result = fakeResults.find((item) => item.theme === selectedTheme);
+  const result = results.find((item) => item.theme === selectedTheme);
   $('detail-title').textContent = `선택한 테마: ${result.theme}`;
   $('detail-score').textContent = result.score === null
-    ? '수급 데이터가 있는 종목이 3개 미만이라 판단을 보류합니다.'
-    : `총 ${result.score}점 = 규모 ${result.size}/40 + 강도 ${result.strength}/30 + 확산 ${result.spread}/30`;
+    ? `수급 데이터가 있는 종목이 ${RULES.minStocks}개 미만이라 판단을 보류합니다.`
+    : `총 ${result.score}점 = 규모 ${result.size}/${RULES.sizePoints} + 강도 ${result.strength}/${RULES.strengthPoints} + 확산 ${result.spread}/${RULES.spreadPoints}`;
+  $('detail-coverage').textContent = `종목 ${result.totalCount}개 중 ${result.usedCount}개 반영`;
 
   const body = $('detail-stocks');
   body.replaceChildren();
@@ -249,6 +322,10 @@ function renderDetail() {
     const row = body.insertRow();
     addCell(row, item.name);
     addCell(row, item.code);
+    if (!daily) {
+      for (let i = 0; i < 4; i += 1) addCell(row, '-', true);
+      return;
+    }
     addCell(row, formatSigned(daily.change), true);
     addCell(row, formatNumber(daily.value), true);
     addCell(row, formatSigned(daily.foreign), true);
