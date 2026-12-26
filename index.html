@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수급 쏠림 테마</title>
+
+<!-- ===== CSS: 뼈대용 최소 배치. 본격적인 디자인은 3단계에서 한다. ===== -->
+<style>
+  * { box-sizing: border-box; }
+  body { max-width: 1100px; margin: 0 auto; padding: 24px; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; line-height: 1.6; color: #222; background: #fff; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  h1, h2, h3, p { margin: 0 0 8px; }
+  h1 { font-size: 24px; }
+  h2 { font-size: 18px; }
+  h3 { font-size: 15px; margin-top: 20px; }
+  section { margin-top: 20px; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
+  button, input, select, textarea { font: inherit; }
+  button { padding: 6px 14px; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
+  .num { text-align: right; }
+  tr.selected { background: #eef3fb; }
+  .badge { padding: 2px 8px; border: 1px solid #8a5a00; border-radius: 4px; color: #8a5a00; font-size: 14px; }
+  .todo { padding: 12px; border: 1px dashed #888; color: #555; }
+  footer { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ccc; }
+  dialog { width: 640px; max-width: 95vw; padding: 24px; border: 1px solid #888; border-radius: 8px; }
+  dialog label { display: block; margin-bottom: 12px; }
+  dialog label > input, dialog label > select, dialog textarea { display: block; width: 100%; padding: 6px; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+</style>
+</head>
+
+<!-- ===== HTML ===== -->
+<body>
+
+<!-- 1. 상단 -->
+<header>
+  <div>
+    <h1>수급 쏠림 테마</h1>
+    <p>기준: <strong id="base-date"></strong> · <span id="base-session"></span>
+      <span id="sample-badge" class="badge">예시 데이터 · 실제 종목이 아닙니다</span></p>
+  </div>
+  <button type="button" id="open-input">데이터 넣기</button>
+</header>
+
+<main>
+  <!-- 2. 오늘의 결론 -->
+  <section aria-labelledby="summary-title">
+    <h2 id="summary-title">오늘의 결론</h2>
+    <p id="summary-text"></p>
+  </section>
+
+  <!-- 3. 테마 순위 -->
+  <section aria-labelledby="ranking-title">
+    <h2 id="ranking-title">테마 순위</h2>
+    <table>
+      <thead>
+        <tr><th>순위</th><th>테마</th><th class="num">점수</th><th>상태</th><th class="num">순매수 합계(억원)</th><th>경고</th></tr>
+      </thead>
+      <tbody id="ranking-body"></tbody>
+    </table>
+  </section>
+
+  <!-- 4. 선택한 테마 -->
+  <section aria-labelledby="detail-title">
+    <h2 id="detail-title" aria-live="polite"></h2>
+    <p id="detail-score"></p>
+    <h3>테마 종목</h3>
+    <table>
+      <thead>
+        <tr><th>종목</th><th>코드</th><th class="num">등락률(%)</th><th class="num">거래대금(억원)</th><th class="num">외국인(억원)</th><th class="num">기관(억원)</th></tr>
+      </thead>
+      <tbody id="detail-stocks"></tbody>
+    </table>
+    <h3>추천 후보</h3>
+    <p class="todo">추천 후보와 이유, DART 공시 확인이 들어갈 자리입니다. (2단계)</p>
+  </section>
+</main>
+
+<!-- 5. 하단 -->
+<footer>
+  <p>
+    <button type="button" disabled>백업</button>
+    <button type="button" disabled>복원</button>
+    <button type="button" disabled>전체 삭제</button>
+    <small>2단계에서 연결합니다.</small>
+  </p>
+  <p><strong>투자 유의:</strong> 이 웹은 입력한 데이터를 정해진 기준으로 정리한 참고 자료이며 수익을 보장하지 않습니다. 투자 판단과 책임은 본인에게 있습니다.</p>
+</footer>
+
+<!-- 데이터 넣기 창 -->
+<dialog id="input-dialog" aria-labelledby="input-title">
+  <h2 id="input-title">데이터 넣기</h2>
+  <label>표 종류
+    <select id="input-kind">
+      <option value="daily">수급표 (매일)</option>
+      <option value="themes">테마 구성표 (처음 한 번)</option>
+    </select>
+  </label>
+  <div id="daily-options">
+    <label>기준 날짜 <input type="date" id="input-date"></label>
+    <label>구분
+      <select id="input-session">
+        <option value="closed">마감</option>
+        <option value="intraday">장중(잠정)</option>
+      </select>
+    </label>
+    <label>금액 단위
+      <select id="input-unit">
+        <option value="won">원</option>
+        <option value="million" selected>백만원</option>
+        <option value="eok">억원</option>
+      </select>
+    </label>
+  </div>
+  <label>표 붙여넣기 <textarea id="input-text" rows="8"></textarea></label>
+  <p>필요한 열: <span id="input-columns"></span></p>
+  <p class="todo">아직 저장되지 않습니다. 저장은 2단계에서 연결합니다.</p>
+  <div class="actions">
+    <button type="button" id="close-input">닫기</button>
+    <button type="button" disabled>저장</button>
+  </div>
+</dialog>
+
+<!-- ===== JS ===== -->
+<script>
+'use strict';
+
+/* ----- 예시 데이터 (모두 지어낸 종목, 금액 단위: 억원) ----- */
+
+// 테마 구성: 테마명, 종목코드, 종목명
+const sampleThemes = [
+  { theme: '반도체', code: 'EX0001', name: '예시반도체1' },
+  { theme: '반도체', code: 'EX0002', name: '예시반도체2' },
+  { theme: '반도체', code: 'EX0003', name: '예시반도체3' },
+  { theme: '반도체', code: 'EX0004', name: '예시반도체4' },
+  { theme: '2차전지', code: 'EX0005', name: '예시전지A' },
+  { theme: '2차전지', code: 'EX0006', name: '예시전지B' },
+  { theme: '2차전지', code: 'EX0007', name: '예시전지C' },
+  { theme: '조선', code: 'EX0008', name: '예시조선1' },
+  { theme: '조선', code: 'EX0009', name: '예시조선2' },
+  { theme: '조선', code: 'EX0010', name: '예시조선3' },
+  { theme: '바이오', code: 'EX0011', name: '예시바이오1' },
+  { theme: '바이오', code: 'EX0012', name: '예시바이오2' },
+  { theme: '바이오', code: 'EX0013', name: '예시바이오3' },
+  { theme: '로봇', code: 'EX0014', name: '예시로봇1' },
+  { theme: '로봇', code: 'EX0015', name: '예시로봇2' },
+];
+
+// 일별 수급: change=등락률(%), value=거래대금, foreign=외국인 순매수, inst=기관 순매수
+const sampleDaily = {
+  date: '2026-12-24',
+  session: 'closed', // closed=마감, intraday=장중(잠정)
+  isSample: true,
+  stocks: {
+    EX0001: { change: 4.2, value: 3000, foreign: 200, inst: 150 },
+    EX0002: { change: 16.3, value: 2000, foreign: 170, inst: 80 },
+    EX0003: { change: 2.8, value: 1800, foreign: 90, inst: 140 },
+    EX0004: { change: -0.7, value: 700, foreign: -40, inst: 10 },
+    EX0005: { change: 5.1, value: 2000, foreign: 180, inst: 120 },
+    EX0006: { change: 3.4, value: 1000, foreign: 50, inst: 70 },
+    EX0007: { change: -1.2, value: 500, foreign: -30, inst: 10 },
+    EX0008: { change: 2.1, value: 1200, foreign: 60, inst: 30 },
+    EX0009: { change: 1.5, value: 800, foreign: 20, inst: 40 },
+    EX0010: { change: 0.3, value: 500, foreign: 15, inst: -5 },
+    EX0011: { change: -2.6, value: 900, foreign: -35, inst: -15 },
+    EX0012: { change: -1.8, value: 600, foreign: -25, inst: 5 },
+    EX0013: { change: 0.4, value: 300, foreign: 5, inst: 5 },
+    EX0014: { change: 6.0, value: 400, foreign: 20, inst: 10 },
+    EX0015: { change: 3.2, value: 250, foreign: 5, inst: 10 },
+  },
+};
+
+// 공시 확인: { date, code, checked } 목록 (2단계에서 사용)
+const sampleDisclosureChecks = [];
+
+// TODO(2단계): 손으로 적은 결과다. PRD 5.2의 실제 계산으로 바꾼다.
+const fakeResults = [
+  { theme: '반도체', score: 92.5, size: 40, strength: 30, spread: 22.5, status: '쏠림', net: 800, warning: '' },
+  { theme: '2차전지', score: 70, size: 20, strength: 30, spread: 20, status: '쏠림', net: 400, warning: '한 종목에 집중' },
+  { theme: '조선', score: 57.2, size: 8, strength: 19.2, spread: 30, status: '관심', net: 160, warning: '' },
+  { theme: '바이오', score: 0, size: 0, strength: 0, spread: 0, status: '이탈', net: -60, warning: '' },
+  { theme: '로봇', score: null, status: '판단 보류', net: 45, warning: '종목 3개 미만' },
+];
+
+/* ----- 화면 그리기 ----- */
+
+const $ = (id) => document.getElementById(id);
+const formatNumber = (n) => n.toLocaleString('ko-KR');
+const formatSigned = (n) => (n > 0 ? '+' : '') + formatNumber(n);
+let selectedTheme = fakeResults[0].theme;
+
+// 붙여넣은 글자가 코드로 실행되지 않도록 항상 textContent로 넣는다.
+function addCell(row, content, isNumber) {
+  const cell = row.insertCell();
+  if (isNumber) cell.className = 'num';
+  if (content instanceof Node) cell.append(content);
+  else cell.textContent = content;
+}
+
+function renderHeader() {
+  $('base-date').textContent = sampleDaily.date;
+  $('base-session').textContent = sampleDaily.session === 'closed' ? '마감' : '장중(잠정)';
+  $('sample-badge').hidden = !sampleDaily.isSample;
+}
+
+function renderSummary() {
+  const top = fakeResults[0];
+  $('summary-text').textContent =
+    `가장 쏠린 테마는 ${top.theme}입니다. 외국인·기관이 ${formatNumber(top.net)}억원 순매수했어요.`;
+}
+
+function renderRanking() {
+  const body = $('ranking-body');
+  body.replaceChildren();
+  fakeResults.forEach((result, index) => {
+    const row = body.insertRow();
+    const isSelected = result.theme === selectedTheme;
+    row.classList.toggle('selected', isSelected);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = result.theme;
+    button.setAttribute('aria-pressed', isSelected);
+    button.addEventListener('click', () => selectTheme(result.theme));
+
+    addCell(row, result.score === null ? '-' : index + 1);
+    addCell(row, button);
+    addCell(row, result.score === null ? '-' : result.score, true);
+    addCell(row, result.status);
+    addCell(row, formatSigned(result.net), true);
+    addCell(row, result.warning || '-');
+  });
+}
+
+function renderDetail() {
+  const result = fakeResults.find((item) => item.theme === selectedTheme);
+  $('detail-title').textContent = `선택한 테마: ${result.theme}`;
+  $('detail-score').textContent = result.score === null
+    ? '수급 데이터가 있는 종목이 3개 미만이라 판단을 보류합니다.'
+    : `총 ${result.score}점 = 규모 ${result.size}/40 + 강도 ${result.strength}/30 + 확산 ${result.spread}/30`;
+
+  const body = $('detail-stocks');
+  body.replaceChildren();
+  sampleThemes.filter((item) => item.theme === selectedTheme).forEach((item) => {
+    const daily = sampleDaily.stocks[item.code];
+    const row = body.insertRow();
+    addCell(row, item.name);
+    addCell(row, item.code);
+    addCell(row, formatSigned(daily.change), true);
+    addCell(row, formatNumber(daily.value), true);
+    addCell(row, formatSigned(daily.foreign), true);
+    addCell(row, formatSigned(daily.inst), true);
+  });
+}
+
+function selectTheme(theme) {
+  selectedTheme = theme;
+  renderRanking();
+  renderDetail();
+  // 표를 다시 그리면 키보드 위치가 사라지므로 선택한 버튼으로 되돌린다.
+  $('ranking-body').querySelector('[aria-pressed="true"]').focus();
+}
+
+/* ----- 데이터 넣기 창 ----- */
+
+function renderInputKind() {
+  const isDaily = $('input-kind').value === 'daily';
+  $('daily-options').hidden = !isDaily;
+  $('input-columns').textContent = isDaily
+    ? '종목코드, 종목명, 등락률(%), 거래대금, 외국인 순매수 금액, 기관 순매수 금액'
+    : '테마명, 종목코드, 종목명';
+}
+
+function todayString() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+$('open-input').addEventListener('click', () => {
+  $('input-date').value ||= todayString();
+  $('input-dialog').showModal();
+});
+$('close-input').addEventListener('click', () => $('input-dialog').close());
+$('input-kind').addEventListener('change', renderInputKind);
+
+/* ----- 시작 ----- */
+renderHeader();
+renderSummary();
+renderRanking();
+renderDetail();
+renderInputKind();
+</script>
+</body>
+</html>
