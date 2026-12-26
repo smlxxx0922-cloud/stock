@@ -5,30 +5,102 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>수급 쏠림 테마</title>
 
-<!-- ===== CSS: 뼈대용 최소 배치. 본격적인 디자인은 3단계에서 한다. ===== -->
+<!-- ===== CSS ===== -->
 <style>
+  :root {
+    color-scheme: light;
+    --ink: #17212b;
+    --muted: #586573;
+    --line: #dde3e8;
+    --page: #f1f4f6;
+    --card: #fff;
+    --accent: #0f6657;       /* 쏠림, 점수 */
+    --accent-soft: #e6f2ef;
+    --track: #e3e9ed;
+    --up: #c8202b;           /* 상승, 순매수 */
+    --down: #1c5dbf;         /* 하락, 순매도 */
+    --warn: #7d4a00;
+    --warn-soft: #fff1d6;
+  }
   * { box-sizing: border-box; }
-  body { max-width: 1100px; margin: 0 auto; padding: 24px; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; line-height: 1.6; color: #222; background: #fff; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-  h1, h2, h3, p { margin: 0 0 8px; }
-  h1 { font-size: 24px; }
+  [hidden] { display: none !important; }
+  body { max-width: 1248px; margin: 0 auto; padding: 24px; font-family: Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; font-size: 16px; line-height: 1.6; color: var(--ink); background: var(--page); word-break: keep-all; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 20px; }
   h2 { font-size: 18px; }
-  h3 { font-size: 15px; margin-top: 20px; }
-  section { margin-top: 20px; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
-  button, input, select, textarea { font: inherit; }
-  button { padding: 6px 14px; cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
-  .num { text-align: right; }
-  tr.selected { background: #eef3fb; }
-  .badge { padding: 2px 8px; border: 1px solid #8a5a00; border-radius: 4px; color: #8a5a00; font-size: 14px; }
-  .todo { padding: 12px; border: 1px dashed #888; color: #555; }
-  footer { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ccc; }
-  dialog { width: 640px; max-width: 95vw; padding: 24px; border: 1px solid #888; border-radius: 8px; }
-  dialog label { display: block; margin-bottom: 12px; }
-  dialog label > input, dialog label > select, dialog textarea { display: block; width: 100%; padding: 6px; }
-  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  h3 { font-size: 16px; }
+  .help { color: var(--muted); font-size: 14px; }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { padding: 7px 14px; border: 1px solid #aeb9c2; border-radius: 6px; background: var(--card); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { color: var(--muted); background: var(--page); cursor: not-allowed; }
+  button.primary:not(:disabled) { border-color: var(--accent); color: #fff; background: var(--accent); font-weight: 700; }
+  :focus-visible { outline: 3px solid #e09a1a; outline-offset: 2px; }
+
+  /* 상단 */
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .base { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+  .notice { padding: 1px 8px; border-radius: 4px; color: var(--warn); background: var(--warn-soft); font-size: 14px; font-weight: 700; }
+
+  /* 오늘의 결론 */
+  .summary { margin-top: 20px; padding: 24px 28px; border-radius: 10px; color: #fff; background: var(--accent); }
+  .summary h2 { font-size: 15px; font-weight: 400; }
+  .summary-main { font-size: 34px; font-weight: 700; line-height: 1.35; }
+  .summary-reason { margin-top: 4px; font-size: 18px; }
+  .summary.quiet { color: var(--ink); background: #dbe2e7; }
+
+  /* 순위와 선택한 테마 */
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; margin-top: 20px; }
+  .card { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+  .block { margin-top: 24px; }
+
+  table { width: 100%; margin-top: 12px; border-collapse: collapse; }
+  th { padding: 6px 8px; border-bottom: 1px solid #aeb9c2; color: var(--muted); font-size: 14px; font-weight: 400; text-align: left; white-space: nowrap; }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+  .sub { display: block; color: var(--muted); font-size: 13px; }
+  .warning { display: block; color: var(--warn); font-size: 13px; font-weight: 700; }
+
+  #ranking-body tr { position: relative; }
+  #ranking-body tr:hover { background: var(--page); }
+  #ranking-body tr.selected { background: var(--accent-soft); box-shadow: inset 4px 0 var(--accent); }
+  .theme-button { padding: 0; border: 0; background: none; font-weight: 700; text-align: left; }
+  .theme-button::after { content: ""; position: absolute; inset: 0; } /* 줄 전체를 누를 수 있게 */
+  .score { display: grid; grid-template-columns: minmax(50px, 1fr) 44px; align-items: center; gap: 8px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); }
+
+  .status { display: inline-block; padding: 1px 8px; border: 1px solid #8794a0; border-radius: 4px; color: #4a5763; background: var(--card); font-size: 14px; white-space: nowrap; }
+  .status.crowded { border-color: var(--accent); color: #fff; background: var(--accent); font-weight: 700; }
+  .status.watch { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .status.held { border-style: dashed; }
+
+  .detail-head { display: flex; align-items: center; gap: 10px; }
+  .detail-head h2 { font-size: 24px; }
+  .detail-head .total { margin-left: auto; font-size: 24px; font-weight: 700; }
+  .part { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-top: 14px; }
+  .part .bar { grid-column: 1 / -1; }
+  .todo { margin-top: 8px; padding: 12px; border: 1px dashed #9aa6b1; border-radius: 6px; color: var(--muted); font-size: 14px; }
+
+  /* 하단 */
+  footer { margin-top: 20px; padding: 16px 0; border-top: 1px solid #c8d0d7; font-size: 14px; }
+  .tools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+
+  /* 데이터 넣기 창 */
+  dialog { width: 680px; max-width: calc(100vw - 32px); padding: 24px; border: 0; border-radius: 10px; color: var(--ink); box-shadow: 0 12px 40px rgb(23 33 43 / .3); }
+  dialog::backdrop { background: rgb(23 33 43 / .5); }
+  dialog label { display: block; margin-top: 14px; font-size: 14px; font-weight: 700; }
+  dialog input, dialog select, dialog textarea { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 7px 10px; border: 1px solid #8794a0; border-radius: 6px; background: var(--card); font-size: 16px; font-weight: 400; }
+  .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  @media (max-width: 1000px) {
+    .columns { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>
 </head>
 
@@ -39,55 +111,75 @@
 <header>
   <div>
     <h1>수급 쏠림 테마</h1>
-    <p>기준: <strong id="base-date"></strong> · <span id="base-session"></span>
-      <span id="sample-badge" class="badge">예시 데이터 · 실제 종목이 아닙니다</span></p>
+    <div class="base">
+      <span>기준 <strong id="base-date"></strong> <span id="base-session"></span></span>
+      <span id="sample-notice" class="notice">예시 데이터 · 실제 종목이 아닙니다</span>
+      <span id="intraday-notice" class="notice">잠정치 · 마감 후 바뀔 수 있어요</span>
+      <span id="old-notice" class="notice">오늘 데이터가 아니에요</span>
+    </div>
   </div>
-  <button type="button" id="open-input">데이터 넣기</button>
+  <button type="button" id="open-input" class="primary">데이터 넣기</button>
 </header>
 
 <main>
   <!-- 2. 오늘의 결론 -->
-  <section aria-labelledby="summary-title">
+  <section id="summary" class="summary" aria-labelledby="summary-title">
     <h2 id="summary-title">오늘의 결론</h2>
-    <p id="summary-text"></p>
+    <p id="summary-main" class="summary-main"></p>
+    <p id="summary-reason" class="summary-reason"></p>
   </section>
 
-  <!-- 3. 테마 순위 -->
-  <section aria-labelledby="ranking-title">
-    <h2 id="ranking-title">테마 순위</h2>
-    <table>
-      <thead>
-        <tr><th>순위</th><th>테마</th><th class="num">점수</th><th>상태</th><th class="num">순매수 합계(억원)</th><th>경고</th></tr>
-      </thead>
-      <tbody id="ranking-body"></tbody>
-    </table>
-  </section>
+  <div class="columns">
+    <!-- 3. 테마 순위 -->
+    <section class="card" aria-labelledby="ranking-title">
+      <h2 id="ranking-title">테마 순위</h2>
+      <p class="help">테마를 누르면 이유를 볼 수 있어요. 순매수는 외국인과 기관이 산 금액에서 판 금액을 뺀 값이에요.</p>
+      <table>
+        <thead>
+          <tr><th>순위</th><th>테마</th><th style="width: 34%">점수(100점)</th><th>상태</th><th class="num">순매수(억원)</th></tr>
+        </thead>
+        <tbody id="ranking-body"></tbody>
+      </table>
+    </section>
 
-  <!-- 4. 선택한 테마 -->
-  <section aria-labelledby="detail-title">
-    <h2 id="detail-title" aria-live="polite"></h2>
-    <p id="detail-score"></p>
-    <p id="detail-coverage"></p>
-    <h3>테마 종목</h3>
-    <table>
-      <thead>
-        <tr><th>종목</th><th>코드</th><th class="num">등락률(%)</th><th class="num">거래대금(억원)</th><th class="num">외국인(억원)</th><th class="num">기관(억원)</th></tr>
-      </thead>
-      <tbody id="detail-stocks"></tbody>
-    </table>
-    <h3>추천 후보</h3>
-    <p class="todo">추천 후보와 이유, DART 공시 확인이 들어갈 자리입니다. (2단계)</p>
-  </section>
+    <!-- 4. 선택한 테마 -->
+    <section class="card" aria-labelledby="detail-title">
+      <div class="detail-head">
+        <h2 id="detail-title" aria-live="polite"></h2>
+        <span id="detail-status"></span>
+        <span id="detail-total" class="total num"></span>
+      </div>
+      <p id="detail-reason"></p>
+      <p id="detail-warning" class="warning"></p>
+      <div id="detail-parts"></div>
+
+      <div class="block">
+        <h3>추천 후보</h3>
+        <p class="todo">추천 후보와 이유, DART 공시 확인이 들어갈 자리입니다. (2단계)</p>
+      </div>
+
+      <div class="block">
+        <h3>테마 종목</h3>
+        <p class="help"><span id="detail-coverage"></span> 금액 단위는 억원이에요.</p>
+        <table>
+          <thead>
+            <tr><th>종목</th><th class="num">등락률(%)</th><th class="num">거래대금</th><th class="num">외국인 순매수</th><th class="num">기관 순매수</th></tr>
+          </thead>
+          <tbody id="detail-stocks"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </main>
 
 <!-- 5. 하단 -->
 <footer>
-  <p>
+  <div class="tools">
     <button type="button" disabled>백업</button>
     <button type="button" disabled>복원</button>
     <button type="button" disabled>전체 삭제</button>
-    <small>2단계에서 연결합니다.</small>
-  </p>
+    <span class="help">2단계에서 연결합니다.</span>
+  </div>
   <p><strong>투자 유의:</strong> 이 웹은 입력한 데이터를 정해진 기준으로 정리한 참고 자료이며 수익을 보장하지 않습니다. 투자 판단과 책임은 본인에게 있습니다.</p>
 </footer>
 
@@ -100,7 +192,7 @@
       <option value="themes">테마 구성표 (처음 한 번)</option>
     </select>
   </label>
-  <div id="daily-options">
+  <div id="daily-options" class="options">
     <label>기준 날짜 <input type="date" id="input-date"></label>
     <label>구분
       <select id="input-session">
@@ -117,11 +209,11 @@
     </label>
   </div>
   <label>표 붙여넣기 <textarea id="input-text" rows="8"></textarea></label>
-  <p>필요한 열: <span id="input-columns"></span></p>
+  <p class="help">필요한 열: <span id="input-columns"></span></p>
   <p class="todo">아직 저장되지 않습니다. 저장은 2단계에서 연결합니다.</p>
   <div class="actions">
     <button type="button" id="close-input">닫기</button>
-    <button type="button" disabled>저장</button>
+    <button type="button" class="primary" disabled>저장</button>
   </div>
 </dialog>
 
@@ -256,32 +348,70 @@ function calculateResults(themes, daily) {
 
 const $ = (id) => document.getElementById(id);
 const formatNumber = (n) => n.toLocaleString('ko-KR');
-const formatSigned = (n) => (n > 0 ? '+' : '') + formatNumber(n);
+const formatScore = (n) => n.toFixed(1);
+// 부호는 색과 별개로 항상 붙인다. digits는 소수 자릿수다.
+const formatSigned = (n, digits = 0) => (n > 0 ? '+' : n < 0 ? '−' : '')
+  + Math.abs(n).toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const statusClasses = { '쏠림': 'crowded', '관심': 'watch', '판단 보류': 'held' };
 const results = calculateResults(sampleThemes, sampleDaily);
 let selectedTheme = results[0].theme;
 
 // 붙여넣은 글자가 코드로 실행되지 않도록 항상 textContent로 넣는다.
-function addCell(row, content, isNumber) {
+function makeElement(tag, className, text = '') {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+function makeBar(ratio) {
+  const bar = makeElement('div', 'bar');
+  const fill = document.createElement('span');
+  fill.style.width = `${ratio * 100}%`;
+  bar.append(fill);
+  return bar;
+}
+
+const makeStatus = (status) => makeElement('span', `status ${statusClasses[status] || ''}`, status);
+
+function addCell(row, ...contents) {
   const cell = row.insertCell();
-  if (isNumber) cell.className = 'num';
-  if (content instanceof Node) cell.append(content);
-  else cell.textContent = content;
+  cell.append(...contents);
+  return cell;
+}
+
+function addNumberCell(row, text, direction = 0) {
+  const cell = addCell(row, text);
+  cell.className = `num ${direction > 0 ? 'up' : direction < 0 ? 'down' : ''}`;
+}
+
+// 테마를 쉬운 말로 설명하는 한 줄
+function describeTheme(result) {
+  if (result.score === null) return `수급 데이터가 있는 종목이 ${RULES.minStocks}개 미만이라 판단을 보류해요.`;
+  if (result.net < 0) return `외국인·기관이 산 것보다 ${formatNumber(-result.net)}억원 더 팔았어요.`;
+  if (result.net === 0) return '외국인·기관이 산 금액과 판 금액이 같아요.';
+  return `${result.usedCount}종목 중 ${result.buyCount}종목에 외국인·기관 돈이 들어왔어요. 합계 ${formatSigned(result.net)}억원이에요.`;
 }
 
 function renderHeader() {
+  const isIntraday = sampleDaily.session === 'intraday';
   $('base-date').textContent = sampleDaily.date;
-  $('base-session').textContent = sampleDaily.session === 'closed' ? '마감' : '장중(잠정)';
-  $('sample-badge').hidden = !sampleDaily.isSample;
+  $('base-session').textContent = isIntraday ? '장중(잠정)' : '마감';
+  $('sample-notice').hidden = !sampleDaily.isSample;
+  $('intraday-notice').hidden = !isIntraday;
+  $('old-notice').hidden = sampleDaily.date === todayString();
 }
 
 function renderSummary() {
   const top = results[0];
-  if (top.status !== '쏠림') {
-    $('summary-text').textContent = '오늘은 뚜렷한 쏠림이 없어요.';
-    return;
-  }
-  $('summary-text').textContent =
-    `가장 쏠린 테마는 ${top.theme}입니다. 외국인·기관이 ${formatNumber(top.net)}억원 순매수했어요.`;
+  const isCrowded = top.status === '쏠림';
+  $('summary').classList.toggle('quiet', !isCrowded);
+  $('summary-main').textContent = isCrowded
+    ? `${top.theme}에 돈이 가장 몰렸어요`
+    : '오늘은 뚜렷한 쏠림이 없어요';
+  $('summary-reason').textContent = isCrowded
+    ? describeTheme(top)
+    : `${RULES.crowdedScore}점 이상인 테마가 없어요. 억지로 고르지 않아도 괜찮아요.`;
 }
 
 function renderRanking() {
@@ -290,46 +420,71 @@ function renderRanking() {
   results.forEach((result, index) => {
     const row = body.insertRow();
     const isSelected = result.theme === selectedTheme;
+    const isHeld = result.score === null;
     row.classList.toggle('selected', isSelected);
 
-    const button = document.createElement('button');
+    const button = makeElement('button', 'theme-button', result.theme);
     button.type = 'button';
-    button.textContent = result.theme;
     button.setAttribute('aria-pressed', isSelected);
     button.addEventListener('click', () => selectTheme(result.theme));
 
-    addCell(row, result.score === null ? '-' : index + 1);
-    addCell(row, button);
-    addCell(row, result.score === null ? '-' : result.score, true);
-    addCell(row, result.status);
-    addCell(row, formatSigned(result.net), true);
-    addCell(row, result.warning || '-');
+    addCell(row, isHeld ? '-' : String(index + 1));
+    addCell(row, button, ...(result.warning ? [makeElement('span', 'warning', result.warning)] : []));
+    if (isHeld) {
+      addCell(row, '-');
+    } else {
+      const score = makeElement('div', 'score');
+      score.append(makeBar(result.score / 100), makeElement('span', 'num', formatScore(result.score)));
+      addCell(row, score);
+    }
+    addCell(row, makeStatus(result.status));
+    addNumberCell(row, formatSigned(result.net), result.net);
+  });
+}
+
+function renderParts(result) {
+  const container = $('detail-parts');
+  container.replaceChildren();
+  if (result.score === null || result.net <= 0) return;
+  [
+    ['규모', '다른 테마보다 큰돈이 들어왔나?', result.size, RULES.sizePoints],
+    ['강도', '거래된 금액에 비해 많이 샀나?', result.strength, RULES.strengthPoints],
+    ['확산', '여러 종목에 고루 들어왔나?', result.spread, RULES.spreadPoints],
+  ].forEach(([name, question, points, maxPoints]) => {
+    const label = document.createElement('span');
+    label.append(makeElement('strong', '', name), ' ', makeElement('span', 'help', question));
+    const part = makeElement('div', 'part');
+    part.append(label, makeElement('span', 'num', `${formatScore(points)} / ${maxPoints}`), makeBar(points / maxPoints));
+    container.append(part);
   });
 }
 
 function renderDetail() {
   const result = results.find((item) => item.theme === selectedTheme);
-  $('detail-title').textContent = `선택한 테마: ${result.theme}`;
-  $('detail-score').textContent = result.score === null
-    ? `수급 데이터가 있는 종목이 ${RULES.minStocks}개 미만이라 판단을 보류합니다.`
-    : `총 ${result.score}점 = 규모 ${result.size}/${RULES.sizePoints} + 강도 ${result.strength}/${RULES.strengthPoints} + 확산 ${result.spread}/${RULES.spreadPoints}`;
-  $('detail-coverage').textContent = `종목 ${result.totalCount}개 중 ${result.usedCount}개 반영`;
+  $('detail-title').textContent = result.theme;
+  $('detail-status').replaceChildren(makeStatus(result.status));
+  $('detail-total').textContent = result.score === null ? '' : `${formatScore(result.score)}점`;
+  $('detail-reason').textContent = describeTheme(result);
+  $('detail-warning').textContent = result.warning === '한 종목에 집중'
+    ? '한 종목에 집중: 테마 전체가 아니라 한 종목에만 돈이 몰렸을 수 있어요.'
+    : '';
+  $('detail-coverage').textContent = `종목 ${result.totalCount}개 중 ${result.usedCount}개를 계산에 반영했어요.`;
+  renderParts(result);
 
   const body = $('detail-stocks');
   body.replaceChildren();
   sampleThemes.filter((item) => item.theme === selectedTheme).forEach((item) => {
     const daily = sampleDaily.stocks[item.code];
     const row = body.insertRow();
-    addCell(row, item.name);
-    addCell(row, item.code);
+    addCell(row, item.name, makeElement('span', 'sub', item.code));
     if (!daily) {
-      for (let i = 0; i < 4; i += 1) addCell(row, '-', true);
+      for (let i = 0; i < 4; i += 1) addNumberCell(row, '-');
       return;
     }
-    addCell(row, formatSigned(daily.change), true);
-    addCell(row, formatNumber(daily.value), true);
-    addCell(row, formatSigned(daily.foreign), true);
-    addCell(row, formatSigned(daily.inst), true);
+    addNumberCell(row, formatSigned(daily.change, 2), daily.change);
+    addNumberCell(row, formatNumber(daily.value));
+    addNumberCell(row, formatSigned(daily.foreign), daily.foreign);
+    addNumberCell(row, formatSigned(daily.inst), daily.inst);
   });
 }
 
